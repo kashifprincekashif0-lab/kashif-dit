@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menu</title>
+    <link rel="stylesheet" href="/public/css/style.css">
+</head>
+<body>
+    <div class="page-wrapper">
+        <nav class="top-nav">
+            <div class="nav-brand">Maizban</div>
+            <ul>
+                <li><a href="/public/index.html">Home</a></li>
+                <li><a href="/public/menu.html">Menu</a></li>
+                <li id="my-bookings-link" style="display: none;"><a href="/public/my-bookings.html">My Bookings</a></li>
+                <li id="login-link"><a href="/public/login.html">Login</a></li>
+                <li id="logout-link" style="display: none;"><a href="#" onclick="logout();return false;">Logout</a></li>
+                <li><a href="/public/admin.html">Admin</a></li>
+            </ul>
+        </nav>
+        <script>
+            function updateNavBar() {
+                const loggedIn = localStorage.getItem('loggedIn');
+                const loginLink = document.getElementById('login-link');
+                const logoutLink = document.getElementById('logout-link');
+                const myBookingsLink = document.getElementById('my-bookings-link');
+                if (loggedIn && loggedIn !== 'guest') {
+                    loginLink.style.display = 'none';
+                    logoutLink.style.display = 'block';
+                    myBookingsLink.style.display = 'block';
+                } else {
+                    loginLink.style.display = 'block';
+                    logoutLink.style.display = 'none';
+                    myBookingsLink.style.display = 'none';
+                }
+            }
+            function logout() {
+                localStorage.removeItem('loggedIn');
+                localStorage.removeItem('cart');
+                window.location.href = '/public/index.html';
+            }
+            window.addEventListener('load', updateNavBar);
+        </script>
+
+        <header class="page-header">
+            <div>
+                <h1>Menu Collections</h1>
+                <p>Choose your meals from starters, main courses, and drinks. Add your selections to the cart for pre-booking.</p>
+            </div>
+        </header>
+
+        <main class="content-grid">
+            <section class="menu-list" id="menu-sections">
+                <!-- Sections will render here -->
+            </section>
+
+            <aside class="cart-panel">
+                <div class="cart-card">
+                    <h2>Your Order</h2>
+                    <p>Cart items will appear here as you add dishes.</p>
+                    <table id="cart">
+                        <thead>
+                            <tr>
+                                <th>Item</th>
+                                <th>Qty</th>
+                                <th>Price</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Cart items -->
+                        </tbody>
+                    </table>
+                    <a href="/public/booking.html" class="btn primary" id="book-table-btn" style="margin-top: 20px; display: none; text-align: center;">Book a Table</a>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <script src="/public/js/script.js"></script>
+    <script>
+        const fallbackMenu = [
+            { _id: 's1', name: 'Garlic Bread', price: 180, category: 'Starter', image: 'https://images.unsplash.com/photo-1551782450-a2132b4ba21d?auto=format&fit=crop&w=800&q=80' },
+            { _id: 's2', name: 'Paneer Tikka', price: 260, category: 'Starter', image: 'https://images.unsplash.com/photo-1543353071-873f17a7a088?auto=format&fit=crop&w=800&q=80' },
+            { _id: 's3', name: 'Veg Spring Rolls', price: 200, category: 'Starter', image: 'https://images.unsplash.com/photo-1525755662778-989d0524087e?auto=format&fit=crop&w=800&q=80' },
+            { _id: 's4', name: 'Tomato Soup', price: 150, category: 'Starter', image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80' },
+            { _id: 's5', name: 'Chicken Wings', price: 320, category: 'Starter', image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80' },
+            { _id: 's6', name: 'Bruschetta', price: 220, category: 'Starter', image: 'https://images.unsplash.com/photo-1512058564366-c9e6d2d2f9c4?auto=format&fit=crop&w=800&q=80' },
+            { _id: 's7', name: 'Stuffed Mushrooms', price: 240, category: 'Starter', image: 'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=800&q=80' },
+            { _id: 's8', name: 'Crispy Fish Bites', price: 290, category: 'Starter', image: 'https://images.unsplash.com/photo-1516685018646-549d57d7f9f6?auto=format&fit=crop&w=800&q=80' },
+            { _id: 's9', name: 'Potato Croquettes', price: 210, category: 'Starter', image: 'https://images.unsplash.com/photo-1498575207491-6534a6bdda98?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'm1', name: 'Dal Tadka', price: 220, category: 'Main Course', image: 'https://images.unsplash.com/photo-1604908177522-628b9256d48d?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'm2', name: 'Butter Chicken', price: 420, category: 'Main Course', image: 'https://images.unsplash.com/photo-1604908554079-10cbbf081a45?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'm3', name: 'Veg Biryani', price: 380, category: 'Main Course', image: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'm4', name: 'Paneer Butter Masala', price: 360, category: 'Main Course', image: 'https://images.unsplash.com/photo-1598514977231-4b7ebe059b89?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'm5', name: 'Grilled Fish', price: 450, category: 'Main Course', image: 'https://images.unsplash.com/photo-1498654896293-37aacf113fd9?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'm6', name: 'Mushroom Risotto', price: 390, category: 'Main Course', image: 'https://images.unsplash.com/photo-1511690743698-d9d85f2fbf38?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'm7', name: 'Paneer Lababdar', price: 340, category: 'Main Course', image: 'https://images.unsplash.com/photo-1562967916-eb82221dfb43?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'm8', name: 'Rogan Josh', price: 460, category: 'Main Course', image: 'https://images.unsplash.com/photo-1532634896-26909d0d0e24?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'm9', name: 'Veg Noodles', price: 260, category: 'Main Course', image: 'https://images.unsplash.com/photo-1551218808-94e220e084d2?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'd1', name: 'Mango Lassi', price: 140, category: 'Drinks', image: 'https://images.unsplash.com/photo-1563805042-7684bfbf0d5f?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'd2', name: 'Masala Chai', price: 80, category: 'Drinks', image: 'https://images.unsplash.com/photo-1498804103079-a6351b050096?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'd3', name: 'Fresh Lime Soda', price: 110, category: 'Drinks', image: 'https://images.unsplash.com/photo-1571136896007-20b2f8831f48?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'd4', name: 'Cold Coffee', price: 150, category: 'Drinks', image: 'https://images.unsplash.com/photo-1499636136210-6f4ee915583e?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'd5', name: 'Strawberry Shake', price: 170, category: 'Drinks', image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'd6', name: 'Lemon Mint Cooler', price: 120, category: 'Drinks', image: 'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'd7', name: 'Iced Tea', price: 110, category: 'Drinks', image: 'https://images.unsplash.com/photo-1532634896-26909d0d0e24?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'd8', name: 'Coconut Water', price: 130, category: 'Drinks', image: 'https://images.unsplash.com/photo-1485905032088-7f96e7a7d2e8?auto=format&fit=crop&w=800&q=80' },
+            { _id: 'd9', name: 'Mojito Mocktail', price: 190, category: 'Drinks', image: 'https://images.unsplash.com/photo-1497032205916-ac775f0649ae?auto=format&fit=crop&w=800&q=80' }
+        ];
+
+        const menuSections = document.getElementById('menu-sections');
+        let cart = [];
+
+        function groupByCategory(items) {
+            return items.reduce((groups, item) => {
+                const category = item.category || 'Main Course';
+                if (!groups[category]) groups[category] = [];
+                groups[category].push(item);
+                return groups;
+            }, {});
+        }
+
+        function renderMenuSections(items) {
+            const grouped = groupByCategory(items);
+            const order = ['Starter', 'Main Course', 'Drinks'];
+            menuSections.innerHTML = '';
+            order.forEach(category => {
+                const section = document.createElement('section');
+                section.className = 'category-section';
+                section.innerHTML = `<h2>${category}</h2><div class="menu-grid" id="${category.replace(/\s+/g, '-')}-section"></div>`;
+                menuSections.appendChild(section);
+                const grid = section.querySelector('.menu-grid');
+                const sectionItems = grouped[category] || [];
+                sectionItems.forEach(item => {
+                    const card = document.createElement('article');
+                    card.className = 'menu-item';
+                    card.innerHTML = `
+                        <img src="${item.image}" alt="${item.name}">
+                        <div class="menu-info">
+                            <h3>${item.name}</h3>
+                            <p>₹${item.price}</p>
+                            <button class="btn primary" onclick="addToCart('${item.name}', ${item.price})">Add to Cart</button>
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+            });
+        }
+
+        fetch('/api/menu')
+            .then(res => res.json())
+            .then(items => {
+                if (Array.isArray(items) && items.length > 0) {
+                    renderMenuSections(items);
+                } else {
+                    renderMenuSections(fallbackMenu);
+                }
+            })
+            .catch(() => renderMenuSections(fallbackMenu));
+
+        function addToCart(name, price) {
+            const existing = cart.find(item => item.name === name);
+            if (existing) {
+                existing.quantity++;
+            } else {
+                cart.push({ name, price, quantity: 1 });
+            }
+            updateCart();
+        }
+
+        function removeFromCart(name) {
+            const index = cart.findIndex(item => item.name === name);
+            if (index > -1) {
+                cart.splice(index, 1);
+            }
+            updateCart();
+        }
+
+        function updateCart() {
+            const tbody = document.querySelector('#cart tbody');
+            tbody.innerHTML = '';
+            if (cart.length === 0) {
+                const emptyRow = document.createElement('tr');
+                emptyRow.innerHTML = '<td colspan="4" class="empty-cart">No items yet</td>';
+                tbody.appendChild(emptyRow);
+                localStorage.removeItem('cart');
+                return;
+            }
+            cart.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.name}</td>
+                    <td>${item.quantity}</td>
+                    <td>₹${item.price * item.quantity}</td>
+                    <td><button class="btn secondary small" onclick="removeFromCart('${item.name}')">Remove</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+            localStorage.setItem('cart', JSON.stringify(cart));
+            const bookBtn = document.getElementById('book-table-btn');
+            if (cart.length > 0) {
+                bookBtn.style.display = 'block';
+            } else {
+                bookBtn.style.display = 'none';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedCart = localStorage.getItem('cart');
+            if (savedCart) {
+                cart = JSON.parse(savedCart);
+                updateCart();
+            }
+        });
+    </script>
+</body>
+</html>

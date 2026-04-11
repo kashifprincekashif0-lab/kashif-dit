@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard</title>
+    <link rel="stylesheet" href="/public/css/style.css">
+    <style>
+        .admin-wrapper {
+            background: linear-gradient(135deg, #f5f7fa 0%, #f0f2f5 100%);
+            min-height: 100vh;
+        }
+        
+        .admin-top-bar {
+            background: linear-gradient(135deg, #c0392b 0%, #a93226 100%);
+            color: white;
+            padding: 20px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(192, 57, 43, 0.2);
+        }
+        
+        .admin-top-bar h2 {
+            margin: 0;
+            font-size: 1.6rem;
+        }
+        
+        .logout-btn {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+        
+        .logout-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            border-color: white;
+        }
+        
+        .admin-content-wrapper {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 32px 24px;
+        }
+        
+        .admin-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 8px;
+        }
+        
+        .admin-tab-btn {
+            padding: 16px 24px;
+            border: 2px solid transparent;
+            background: var(--surface);
+            border-radius: 16px 16px 0 0;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 1.1rem;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+        
+        .admin-tab-btn.active {
+            background: var(--surface);
+            border-bottom-color: var(--primary);
+            color: var(--primary);
+        }
+        
+        .admin-tab-btn:not(.active) {
+            background: rgba(255, 255, 255, 0.5);
+            color: var(--muted);
+        }
+        
+        .admin-tab-btn:hover {
+            background: var(--surface);
+        }
+        
+        .admin-tab-content {
+            background: var(--surface);
+            border-radius: 0 16px 16px 16px;
+            padding: 32px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+            display: none;
+        }
+        
+        .admin-tab-content.active {
+            display: block;
+        }
+        
+        .bookings-grid {
+            display: grid;
+            gap: 16px;
+            max-height: 600px;
+            overflow-y: auto;
+            padding-right: 12px;
+        }
+        
+        .booking-card {
+            background: var(--surface-soft);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            padding: 18px;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: center;
+            gap: 18px;
+            transition: all 0.2s ease;
+            border-left: 5px solid var(--primary);
+        }
+        
+        .booking-card:hover {
+            border-color: var(--primary);
+            box-shadow: 0 6px 20px rgba(192, 57, 43, 0.12);
+        }
+        
+        .booking-info {
+            display: grid;
+            gap: 8px;
+        }
+        
+        .booking-email {
+            font-weight: 700;
+            color: var(--text);
+            font-size: 1.05rem;
+        }
+        
+        .booking-details {
+            color: var(--muted);
+            font-size: 0.95rem;
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .booking-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 32px;
+            max-height: 600px;
+            overflow-y: auto;
+            padding-right: 12px;
+        }
+        
+        .menu-item-card {
+            background: var(--surface-soft);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            transition: all 0.2s ease;
+        }
+        
+        .menu-item-card:hover {
+            border-color: var(--primary);
+            box-shadow: 0 8px 24px rgba(192, 57, 43, 0.12);
+        }
+        
+        .menu-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            gap: 12px;
+        }
+        
+        .menu-item-name {
+            font-weight: 700;
+            color: var(--text);
+            font-size: 1.05rem;
+        }
+        
+        .menu-item-price {
+            background: var(--primary-soft);
+            color: var(--primary);
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        
+        .menu-item-category {
+            display: inline-block;
+            background: rgba(243, 156, 18, 0.1);
+            color: var(--accent);
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        
+        .menu-item-url {
+            font-size: 0.85rem;
+            color: var(--muted);
+            word-break: break-all;
+            background: rgba(0, 0, 0, 0.02);
+            padding: 10px;
+            border-radius: 8px;
+            font-family: monospace;
+        }
+        
+        .menu-item-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .add-menu-section {
+            background: linear-gradient(135deg, var(--primary-soft) 0%, rgba(243, 156, 18, 0.1) 100%);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            padding: 28px;
+            margin-top: 24px;
+        }
+        
+        .add-menu-section h3 {
+            margin-top: 0;
+            color: var(--text);
+        }
+        
+        .menu-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 18px;
+        }
+        
+        .menu-form label {
+            font-weight: 700;
+            color: var(--text);
+        }
+        
+        .menu-form input,
+        .menu-form select {
+            padding: 12px 14px;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: all 0.2s ease;
+        }
+        
+        .menu-form input:focus,
+        .menu-form select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.1);
+        }
+        
+        .menu-form button {
+            grid-column: 1 / -1;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--muted);
+        }
+        
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 12px;
+        }
+    </style>
+</head>
+<body class="admin-wrapper">
+    <div class="admin-top-bar">
+        <div style="display: flex; gap: 16px; align-items: center;">
+            <a href="/public/index.html" style="color: white; text-decoration: none; font-weight: 600; display: flex; align-items: center; gap: 6px;">← Back</a>
+            <h2 style="margin: 0;">🍽️ Restaurant Admin Dashboard</h2>
+        </div>
+        <div id="admin-user" style="display: none;">Welcome Admin! <button class="logout-btn" onclick="logout()">Logout</button></div>
+    </div>
+
+    <div class="admin-content-wrapper">
+        <!-- Login Section -->
+        <div id="login-section" class="auth-card" style="max-width: 450px; margin: 60px auto;">
+            <h1>Admin Access</h1>
+            <p>Enter credentials to manage your restaurant</p>
+            <form id="admin-login-form">
+                <label for="username">Username</label>
+                <input type="text" id="username" placeholder="admin" required>
+                <label for="password">Password</label>
+                <input type="password" id="password" placeholder="secret" required>
+                <button class="btn primary" type="submit">Sign In</button>
+            </form>
+        </div>
+
+        <!-- Admin Panel -->
+        <div id="admin-panel" style="display: none;">
+            <div class="admin-tabs">
+                <button class="admin-tab-btn active" onclick="switchTab('bookings')">📅 Bookings</button>
+                <button class="admin-tab-btn" onclick="switchTab('menu')">🍽️ Menu Management</button>
+            </div>
+
+            <div id="bookings-tab" class="admin-tab-content active">
+                <h3 style="margin-top: 0; color: var(--primary);">All Reservations</h3>
+                <div id="bookings" class="bookings-grid"></div>
+            </div>
+
+            <div id="menu-tab" class="admin-tab-content">
+                <h3 style="margin-top: 0; color: var(--primary);">Menu Items</h3>
+                <div id="menu-management" class="menu-grid"></div>
+                
+                <div class="add-menu-section">
+                    <h3>➕ Add New Menu Item</h3>
+                    <form id="add-menu-form" class="menu-form">
+                        <div>
+                            <label for="item-name">Dish Name</label>
+                            <input type="text" id="item-name" placeholder="e.g., Butter Chicken" required>
+                        </div>
+                        <div>
+                            <label for="item-price">Price (₹)</label>
+                            <input type="number" id="item-price" placeholder="420" required>
+                        </div>
+                        <div>
+                            <label for="item-category">Category</label>
+                            <select id="item-category" required>
+                                <option value="Starter">Starter</option>
+                                <option value="Main Course">Main Course</option>
+                                <option value="Drinks">Drinks</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="item-image">Image URL</label>
+                            <input type="url" id="item-image" placeholder="https://images.example.com/dish.jpg" required>
+                        </div>
+                        <button class="btn primary" type="submit">Add Item to Menu</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function switchTab(tab) {
+            // Hide all tabs
+            document.getElementById('bookings-tab').classList.remove('active');
+            document.getElementById('menu-tab').classList.remove('active');
+            
+            // Remove active from all buttons
+            document.querySelectorAll('.admin-tab-btn').forEach(btn => btn.classList.remove('active'));
+            
+            // Show selected tab
+            if (tab === 'bookings') {
+                document.getElementById('bookings-tab').classList.add('active');
+                document.querySelectorAll('.admin-tab-btn')[0].classList.add('active');
+                loadBookings();
+            } else if (tab === 'menu') {
+                document.getElementById('menu-tab').classList.add('active');
+                document.querySelectorAll('.admin-tab-btn')[1].classList.add('active');
+                loadMenuItems();
+            }
+        }
+
+        // Admin Login
+        document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            try {
+                const response = await fetch('/api/admin/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    localStorage.setItem('admin-logged-in', 'true');
+                    localStorage.setItem('admin-user', username);
+                    
+                    document.getElementById('login-section').style.display = 'none';
+                    document.getElementById('admin-panel').style.display = 'block';
+                    document.getElementById('admin-user').style.display = 'block';
+                    
+                    loadBookings();
+                } else {
+                    alert('❌ Login failed: ' + (data.message || 'Invalid credentials'));
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                alert('❌ Connection error. Check console.');
+            }
+        });
+
+        // Load and display bookings
+        async function loadBookings() {
+            try {
+                const response = await fetch('/api/bookings');
+                const bookings = await response.json();
+                const bookingsContainer = document.getElementById('bookings');
+                
+                if (!bookings || bookings.length === 0) {
+                    bookingsContainer.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📭</div><p>No bookings yet</p></div>';
+                    return;
+                }
+                
+                bookingsContainer.innerHTML = bookings.map((booking, index) => `
+                    <div class="booking-card">
+                        <div class="booking-info">
+                            <div class="booking-email">👤 ${booking.email || 'Guest'}</div>
+                            <div class="booking-details">
+                                <span>📅 ${booking.date || 'N/A'}</span>
+                                <span>⏰ ${booking.time || 'N/A'}</span>
+                                <span>👥 ${booking.partySize || '-'} people</span>
+                            </div>
+                        </div>
+                        <div class="booking-actions">
+                            <button class="btn" onclick="deleteBooking('${booking._id}')" style="background: #e74c3c; color: white; padding: 8px 14px; font-size: 0.9rem;">🗑️ Delete</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading bookings:', error);
+                document.getElementById('bookings').innerHTML = '<div class="empty-state"><div class="empty-state-icon">⚠️</div><p>Error loading bookings</p></div>';
+            }
+        }
+
+        // Load and display menu items
+        async function loadMenuItems() {
+            try {
+                const response = await fetch('/api/menu');
+                const items = await response.json();
+                const menuContainer = document.getElementById('menu-management');
+                
+                if (!items || items.length === 0) {
+                    menuContainer.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🍽️</div><p>No menu items yet</p></div>';
+                    return;
+                }
+                
+                menuContainer.innerHTML = items.map((item, index) => `
+                    <div class="menu-item-card">
+                        <div class="menu-item-header">
+                            <div class="menu-item-name">${item.name || 'Unknown'}</div>
+                            <div class="menu-item-price">₹${item.price}</div>
+                        </div>
+                        <div class="menu-item-category">${item.category || 'Uncategorized'}</div>
+                        <div class="menu-item-url">${item.imageUrl}</div>
+                        <div class="menu-item-actions">
+                            <button class="btn" onclick="editMenuItem('${item._id}')" style="background: var(--accent); color: white; padding: 8px 14px; font-size: 0.9rem;">✏️ Edit</button>
+                            <button class="btn" onclick="deleteMenuItem('${item._id}')" style="background: #e74c3c; color: white; padding: 8px 14px; font-size: 0.9rem;">🗑️ Delete</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading menu:', error);
+                document.getElementById('menu-management').innerHTML = '<div class="empty-state"><div class="empty-state-icon">⚠️</div><p>Error loading menu items</p></div>';
+            }
+        }
+
+        // Add new menu item
+        document.getElementById('add-menu-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const newItem = {
+                name: document.getElementById('item-name').value,
+                price: parseFloat(document.getElementById('item-price').value),
+                category: document.getElementById('item-category').value,
+                imageUrl: document.getElementById('item-image').value
+            };
+            
+            try {
+                const response = await fetch('/api/menu', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newItem)
+                });
+                
+                if (response.ok) {
+                    alert('✅ Menu item added successfully!');
+                    document.getElementById('add-menu-form').reset();
+                    loadMenuItems();
+                } else {
+                    alert('❌ Failed to add menu item');
+                }
+            } catch (error) {
+                console.error('Error adding menu item:', error);
+                alert('❌ Connection error');
+            }
+        });
+
+        // Delete menu item
+        async function deleteMenuItem(id) {
+            if (!confirm('Are you sure you want to delete this menu item?')) return;
+            
+            try {
+                const response = await fetch(`/api/menu/${id}`, { method: 'DELETE' });
+                if (response.ok) {
+                    alert('✅ Menu item deleted');
+                    loadMenuItems();
+                } else {
+                    alert('❌ Failed to delete menu item');
+                }
+            } catch (error) {
+                console.error('Error deleting menu item:', error);
+                alert('❌ Connection error');
+            }
+        }
+
+        // Edit menu item
+        function editMenuItem(id) {
+            alert('✏️ Edit feature: Coming soon! You can delete and re-add the item for now.');
+        }
+
+        // Delete booking
+        async function deleteBooking(id) {
+            if (!confirm('Are you sure you want to delete this booking?')) return;
+            
+            try {
+                const response = await fetch(`/api/bookings/${id}`, { method: 'DELETE' });
+                if (response.ok) {
+                    alert('✅ Booking deleted');
+                    loadBookings();
+                } else {
+                    alert('❌ Failed to delete booking');
+                }
+            } catch (error) {
+                console.error('Error deleting booking:', error);
+                alert('❌ Connection error');
+            }
+        }
+
+        // Logout
+        function logout() {
+            localStorage.removeItem('admin-logged-in');
+            location.reload();
+        }
+
+        // Check if already logged in
+        window.addEventListener('load', () => {
+            if (localStorage.getItem('admin-logged-in') === 'true') {
+                document.getElementById('login-section').style.display = 'none';
+                document.getElementById('admin-panel').style.display = 'block';
+                document.getElementById('admin-user').style.display = 'block';
+                loadBookings();
+            }
+        });
+    </script>
+</body>
+</html>

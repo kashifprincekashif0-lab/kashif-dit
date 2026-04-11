@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login</title>
+    <link rel="stylesheet" href="/public/css/style.css">
+</head>
+<body>
+    <div class="page-wrapper">
+        <nav class="top-nav">
+            <div class="nav-brand">Maizban</div>
+            <ul>
+                <li><a href="/public/index.html">Home</a></li>
+                <li><a href="/public/menu.html">Menu</a></li>
+                <li id="my-bookings-link-login" style="display: none;"><a href="/public/my-bookings.html">My Bookings</a></li>
+                <li id="login-link-login"><a href="/public/login.html">Login</a></li>
+                <li id="logout-link-login" style="display: none;"><a href="#" onclick="logout();return false;">Logout</a></li>
+                <li><a href="/public/admin.html">Admin</a></li>
+            </ul>
+        </nav>
+        <script>
+            function updateNavBar() {
+                const loggedIn = localStorage.getItem('loggedIn');
+                const loginLink = document.getElementById('login-link-login');
+                const logoutLink = document.getElementById('logout-link-login');
+                const myBookingsLink = document.getElementById('my-bookings-link-login');
+                if (loggedIn && loggedIn !== 'guest') {
+                    loginLink.style.display = 'none';
+                    logoutLink.style.display = 'block';
+                    myBookingsLink.style.display = 'block';
+                } else {
+                    loginLink.style.display = 'block';
+                    logoutLink.style.display = 'none';
+                    myBookingsLink.style.display = 'none';
+                }
+            }
+            function logout() {
+                localStorage.removeItem('loggedIn');
+                localStorage.removeItem('userName');
+                localStorage.removeItem('cart');
+                window.location.href = '/public/index.html';
+            }
+            window.addEventListener('load', updateNavBar);
+        </script>
+
+        <main class="auth-page">
+            <section class="auth-card">
+                <h1>Login</h1>
+                <p>Enter your email to access booking features or skip to browse the site.</p>
+                <form id="login-form">
+                    <label for="name">Full Name</label>
+                    <input type="text" id="name" placeholder="Your full name" required>
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" placeholder="you@example.com" required>
+                    <button class="btn primary" type="submit">Login</button>
+                    <button class="btn secondary" type="button" onclick="skipLogin()">Skip</button>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <script src="/public/js/script.js"></script>
+    <script>
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('name').value;
+            const email = document.getElementById('email').value;
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, name })
+            });
+            if (res.ok) {
+                localStorage.setItem('loggedIn', email);
+                localStorage.setItem('userName', name);
+                window.location.href = '/public/index.html';
+            }
+        });
+
+        function skipLogin() {
+            localStorage.setItem('loggedIn', 'guest');
+            window.location.href = '/public/index.html';
+        }
+    </script>
+</body>
+</html>

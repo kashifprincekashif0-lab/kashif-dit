@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book a Table</title>
+    <link rel="stylesheet" href="/public/css/style.css">
+</head>
+<body>
+    <div class="page-wrapper">
+        <nav class="top-nav">
+            <div class="nav-brand">Maizban</div>
+            <ul>
+                <li><a href="/public/index.html">Home</a></li>
+                <li><a href="/public/menu.html">Menu</a></li>
+                <li id="my-bookings-link" style="display: none;"><a href="/public/my-bookings.html">My Bookings</a></li>
+                <li id="login-link"><a href="/public/login.html">Login</a></li>
+                <li id="logout-link" style="display: none;"><a href="#" onclick="logout();return false;">Logout</a></li>
+                <li><a href="/public/admin.html">Admin</a></li>
+            </ul>
+        </nav>
+        <script>
+            function updateNavBar() {
+                const loggedIn = localStorage.getItem('loggedIn');
+                const loginLink = document.getElementById('login-link');
+                const logoutLink = document.getElementById('logout-link');
+                const myBookingsLink = document.getElementById('my-bookings-link');
+                if (loggedIn && loggedIn !== 'guest') {
+                    loginLink.style.display = 'none';
+                    logoutLink.style.display = 'block';
+                    myBookingsLink.style.display = 'block';
+                } else {
+                    loginLink.style.display = 'block';
+                    logoutLink.style.display = 'none';
+                    myBookingsLink.style.display = 'none';
+                }
+            }
+            function logout() {
+                localStorage.removeItem('loggedIn');
+                localStorage.removeItem('userName');
+                localStorage.removeItem('cart');
+                window.location.href = '/public/index.html';
+            }
+            window.addEventListener('load', updateNavBar);
+        </script>
+
+        <header class="page-header">
+            <div>
+                <h1>Reserve Your Table</h1>
+                <p>Choose the perfect time, number of guests, and optionally pre-book your favorite dishes before arrival.</p>
+            </div>
+        </header>
+
+        <main class="booking-layout">
+            <section class="booking-card">
+                <h2>Book a Table</h2>
+                <form id="booking-form">
+                    <label for="name">Full Name</label>
+                    <input type="text" id="name" placeholder="Your full name" required>
+
+                    <label for="date">Date</label>
+                    <input type="date" id="date" required>
+
+                    <label for="time">Time</label>
+                    <input type="time" id="time" required>
+
+                    <label for="people">Number of People</label>
+                    <input type="number" id="people" min="1" placeholder="2" required>
+
+                    <label>Pre-book Menu</label>
+                    <button type="button" class="btn secondary" onclick="window.location.href='/public/menu.html'">Select Dishes</button>
+
+                    <div id="selected-menu" class="selected-menu"></div>
+                    
+                    <div class="waiting-time-notice">
+                        ⏱️ <strong>1-Hour Waiting Window:</strong> Please report to the restaurant within 1 hour of your booking time, or your reservation will be automatically cancelled.
+                    </div>
+                    <button type="submit" class="btn primary">Confirm Booking</button>
+                </form>
+            </section>
+
+            <aside class="booking-summary">
+                <div class="summary-card">
+                    <h2>Today's special</h2>
+                    <p>Pre-book items to make your arrival smooth and your dining experience faster.</p>
+                    <div class="summary-image">
+                        <img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80" alt="Dining preview">
+                    </div>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <script src="/public/js/script.js"></script>
+    <script>
+        function renderSelectedMenu() {
+            const selectedDiv = document.getElementById('selected-menu');
+            selectedDiv.innerHTML = '';
+            const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+            if (cart.length === 0) {
+                selectedDiv.innerHTML = '<p class="empty-state">No items selected. Click "Select Dishes" to add menu items.</p>';
+                return;
+            }
+            cart.forEach(item => {
+                const p = document.createElement('p');
+                p.textContent = `${item.name} x${item.quantity} — ₹${item.price * item.quantity}`;
+                selectedDiv.appendChild(p);
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderSelectedMenu();
+            
+            // Pre-fill name if logged in
+            const userName = localStorage.getItem('userName');
+            if (userName) {
+                document.getElementById('name').value = userName;
+            }
+
+            document.getElementById('booking-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const loggedIn = localStorage.getItem('loggedIn');
+                if (!loggedIn) {
+                    alert('Please login first');
+                    window.location.href = '/public/login.html';
+                    return;
+                }
+                
+                const submitBtn = document.querySelector('button[type="submit"]');
+                const originalText = submitBtn.textContent;
+                submitBtn.textContent = 'Processing...';
+                submitBtn.disabled = true;
+
+                try {
+                    const name = document.getElementById('name').value;
+                    const date = document.getElementById('date').value;
+                    const time = document.getElementById('time').value;
+                    const people = document.getElementById('people').value;
+                    const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+                    const booking = { name, date, time, people, menu: cart, email: loggedIn };
+                    
+                    const res = await fetch('/api/bookings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(booking)
+                    });
+                    
+                    const data = await res.json();
+                    
+                    if (res.ok && data.success) {
+                        alert('✅ Booking confirmed!\n\nConfirmation: ' + data.bookingId + '\n' + data.message);
+                        localStorage.removeItem('cart');
+                        window.location.href = '/public/my-bookings.html';
+                    } else {
+                        alert('❌ Booking failed: ' + (data.message || 'Please try again'));
+                        submitBtn.textContent = originalText;
+                        submitBtn.disabled = false;
+                    }
+                } catch (err) {
+                    console.error('Booking error:', err);
+                    alert('❌ Error creating booking: ' + err.message);
+                    submitBtn.textContent = originalText;
+                    submitBtn.disabled = false;
+                }
+            });
+        });
+    </script>
+</body>
+</html>

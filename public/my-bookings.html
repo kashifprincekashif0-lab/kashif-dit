@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Bookings</title>
+    <link rel="stylesheet" href="/public/css/style.css">
+</head>
+<body>
+    <div class="page-wrapper">
+        <nav class="top-nav">
+            <div class="nav-brand">Maizban</div>
+            <ul>
+                <li><a href="/public/index.html">Home</a></li>
+                <li><a href="/public/menu.html">Menu</a></li>
+                <li id="my-bookings-link"><a href="/public/my-bookings.html">My Bookings</a></li>
+                <li id="login-link" style="display: none;"><a href="/public/login.html">Login</a></li>
+                <li id="logout-link"><a href="#" onclick="logout();return false;">Logout</a></li>
+                <li><a href="/public/admin.html">Admin</a></li>
+            </ul>
+        </nav>
+
+        <header class="page-header">
+            <div>
+                <h1>📅 My Bookings</h1>
+                <p>View and manage your restaurant reservations here.</p>
+            </div>
+        </header>
+
+        <main style="padding: 0 24px 40px;">
+            <div class="bookings-container">
+                <div id="user-bookings"></div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/public/js/script.js"></script>
+    <script>
+        async function loadUserBookings() {
+            const email = localStorage.getItem('loggedIn');
+            if (!email || email === 'guest') {
+                window.location.href = '/public/login.html';
+                return;
+            }
+            const res = await fetch('/api/bookings');
+            const allBookings = await res.json();
+            const userBookings = allBookings.filter(b => b.email === email);
+            const container = document.getElementById('user-bookings');
+            
+            if (userBookings.length === 0) {
+                container.innerHTML = '<div class="empty-state"><p>📭 No bookings yet. <a href="/public/booking.html">Make your first reservation</a></p></div>';
+                return;
+            }
+
+            container.innerHTML = '';
+            userBookings.forEach(booking => {
+                const card = document.createElement('div');
+                card.className = 'my-booking-card';
+                const bookingTime = new Date(`${booking.date}T${booking.time}`);
+                const now = new Date();
+                const timeDiff = bookingTime - now;
+                const status = booking.status || 'confirmed';
+                let statusColor = 'var(--primary)';
+                if (status === 'cancelled') statusColor = '#e74c3c';
+                if (timeDiff < 0) statusColor = '#95a5a6';
+
+                card.innerHTML = `
+                    <div class="booking-header">
+                        <div>
+                            <h3>${booking.date} at ${booking.time}</h3>
+                            <p class="booking-people">👥 ${booking.people} ${booking.people === 1 ? 'guest' : 'guests'}</p>
+                            <p style="color: var(--muted); font-size: 0.85rem; margin: 4px 0;">Confirmation: ${booking._id || booking.bookingId || 'N/A'}</p>
+                            ${booking.name ? `<p style="color: var(--muted); font-size: 0.85rem; margin: 4px 0;">Booked by: ${booking.name}</p>` : ''}
+                        </div>
+                        <div style="text-align: right;">
+                            <span class="status-badge" style="background: ${statusColor}; color: white; padding: 8px 14px; border-radius: 20px; font-weight: 600;">${status.toUpperCase()}</span>
+                        </div>
+                    </div>
+                    <div class="booking-details-section">
+                        ${booking.menu && booking.menu.length > 0 ? `
+                            <div class="menu-items">
+                                <strong>📋 Pre-booked Items:</strong>
+                                ${booking.menu.map(item => `
+                                    <p style="margin: 4px 0; font-size: 0.95rem;">
+                                        ${item.name} x${item.quantity} — ₹${item.price * item.quantity}
+                                    </p>
+                                `).join('')}
+                            </div>
+                        ` : '<p style="color: var(--muted);">No menu items pre-booked</p>'}
+                    </div>
+                    ${status === 'cancelled' ? `<p style="color: #e74c3c; margin: 8px 0;"><strong>Cancellation Reason:</strong> ${booking.reason || 'No reason provided'}</p>` : ''}
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function logout() {
+            localStorage.removeItem('loggedIn');
+            localStorage.removeItem('userName');
+            localStorage.removeItem('cart');
+            window.location.href = '/public/index.html';
+        }
+
+        window.addEventListener('load', loadUserBookings);
+    </script>
+</body>
+</html>

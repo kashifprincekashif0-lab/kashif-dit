@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restaurant Management System</title>
+    <link rel="stylesheet" href="/public/css/style.css">
+</head>
+<body>
+    <div class="page-wrapper">
+        <nav class="top-nav">
+            <div class="nav-brand">Maizban</div>
+            <ul>
+                <li><a href="/public/index.html">Home</a></li>
+                <li><a href="/public/menu.html">Menu</a></li>
+                <li id="my-bookings-link" style="display: none;"><a href="/public/my-bookings.html">My Bookings</a></li>
+                <li id="login-link"><a href="/public/login.html">Login</a></li>
+                <li id="logout-link" style="display: none;"><a href="#" onclick="logout();return false;">Logout</a></li>
+                <li><a href="/public/admin.html">Admin</a></li>
+            </ul>
+        </nav>
+        <script>
+            function updateNavBar() {
+                const loggedIn = localStorage.getItem('loggedIn');
+                const loginLink = document.getElementById('login-link');
+                const logoutLink = document.getElementById('logout-link');
+                const myBookingsLink = document.getElementById('my-bookings-link');
+                if (loggedIn && loggedIn !== 'guest') {
+                    loginLink.style.display = 'none';
+                    logoutLink.style.display = 'block';
+                    myBookingsLink.style.display = 'block';
+                } else {
+                    loginLink.style.display = 'block';
+                    logoutLink.style.display = 'none';
+                    myBookingsLink.style.display = 'none';
+                }
+            }
+            function logout() {
+                localStorage.removeItem('loggedIn');
+                localStorage.removeItem('cart');
+                window.location.href = '/public/index.html';
+            }
+            window.addEventListener('load', updateNavBar);
+        </script>
+
+        <header class="hero">
+            <div class="hero-copy">
+                <span class="eyebrow">Restaurant Management</span>
+                <h1>Enjoy premium dining with simple table booking.</h1>
+                <p>Reserve your table, pre-book your favorite dishes, and enjoy delightful reviews in one elegant restaurant experience.</p>
+                <div class="hero-actions">
+                    <a class="btn primary" href="/public/booking.html">Book a Table</a>
+                    <a class="btn secondary" href="/public/menu.html">See Menu</a>
+                </div>
+            </div>
+        </header>
+
+        <main>
+            <section class="section-intro">
+                <div class="section-copy">
+                    <h2>Dine in style</h2>
+                    <p>Our restaurant management system brings the entire reservation experience online. Choose your table, select a pre-book menu, and relax while we take care of the rest.</p>
+                </div>
+                <div class="feature-cards">
+                    <article class="feature-card">
+                        <h3>Easy Reservations</h3>
+                        <p>Book a table in seconds for any date and time with a beautiful, responsive interface.</p>
+                    </article>
+                    <article class="feature-card">
+                        <h3>Pre-book Menu</h3>
+                        <p>Select dishes ahead of time so your favorites are ready when you arrive.</p>
+                    </article>
+                    <article class="feature-card">
+                        <h3>Admin Control</h3>
+                        <p>Admins can manage bookings, handle cancellations, and keep menu items fresh.</p>
+                    </article>
+                </div>
+            </section>
+
+            <section class="gallery">
+                <h2>Restaurant Moments</h2>
+                <div class="gallery-grid">
+                    <img src="https://images.unsplash.com/photo-1555992336-c4b48a3dd3a1?auto=format&fit=crop&w=800&q=80" alt="Dining room image">
+                    <img src="https://images.unsplash.com/photo-1498654896293-37aacf113fd9?auto=format&fit=crop&w=800&q=80" alt="Food plating image">
+                    <img src="https://images.unsplash.com/photo-1555992336-03a23e2c2cc9?auto=format&fit=crop&w=800&q=80" alt="Wine and table image">
+                </div>
+            </section>
+
+            <section class="reviews">
+                <h2>Guest Reviews</h2>
+                <div class="review-grid">
+                    <article class="review-card">
+                        <p>"The food, the service, and the atmosphere were outstanding. Highly recommended!"</p>
+                        <span>— John Doe</span>
+                    </article>
+                    <article class="review-card">
+                        <p>"Booking was easy and the pre-book menu saved us so much time. Great experience."</p>
+                        <span>— Priya Sharma</span>
+                    </article>
+                    <article class="review-card">
+                        <p>"Our table was ready, and the staff were friendly. Perfect for family dinners."</p>
+                        <span>— Ahmed Khan</span>
+                    </article>
+                </div>
+            </section>
+        </main>
+
+        <footer class="site-footer">
+            <p>&copy; 2026 Maizban Restaurant Management</p>
+        </footer>
+    </div>
+</body>
+</html>
