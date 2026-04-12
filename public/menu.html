@@ -16,15 +16,17 @@
                 <li id="my-bookings-link" style="display: none;"><a href="/public/my-bookings.html">My Bookings</a></li>
                 <li id="login-link"><a href="/public/login.html">Login</a></li>
                 <li id="logout-link" style="display: none;"><a href="#" onclick="logout();return false;">Logout</a></li>
-                <li><a href="/public/admin.html">Admin</a></li>
+                <li id="admin-link"><a href="/public/admin.html">Admin</a></li>
             </ul>
         </nav>
         <script>
             function updateNavBar() {
                 const loggedIn = localStorage.getItem('loggedIn');
+                const adminLoggedIn = localStorage.getItem('admin-logged-in') === 'true';
                 const loginLink = document.getElementById('login-link');
                 const logoutLink = document.getElementById('logout-link');
                 const myBookingsLink = document.getElementById('my-bookings-link');
+                const adminLink = document.getElementById('admin-link');
                 if (loggedIn && loggedIn !== 'guest') {
                     loginLink.style.display = 'none';
                     logoutLink.style.display = 'block';
@@ -34,9 +36,15 @@
                     logoutLink.style.display = 'none';
                     myBookingsLink.style.display = 'none';
                 }
+                if (!adminLoggedIn && loggedIn && loggedIn !== 'guest') {
+                    adminLink.style.display = 'none';
+                } else {
+                    adminLink.style.display = 'block';
+                }
             }
             function logout() {
                 localStorage.removeItem('loggedIn');
+                localStorage.removeItem('admin-logged-in');
                 localStorage.removeItem('cart');
                 window.location.href = '/public/index.html';
             }

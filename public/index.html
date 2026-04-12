@@ -16,15 +16,17 @@
                 <li id="my-bookings-link" style="display: none;"><a href="/public/my-bookings.html">My Bookings</a></li>
                 <li id="login-link"><a href="/public/login.html">Login</a></li>
                 <li id="logout-link" style="display: none;"><a href="#" onclick="logout();return false;">Logout</a></li>
-                <li><a href="/public/admin.html">Admin</a></li>
+                <li id="admin-link"><a href="/public/admin.html">Admin</a></li>
             </ul>
         </nav>
         <script>
             function updateNavBar() {
                 const loggedIn = localStorage.getItem('loggedIn');
+                const adminLoggedIn = localStorage.getItem('admin-logged-in') === 'true';
                 const loginLink = document.getElementById('login-link');
                 const logoutLink = document.getElementById('logout-link');
                 const myBookingsLink = document.getElementById('my-bookings-link');
+                const adminLink = document.getElementById('admin-link');
                 if (loggedIn && loggedIn !== 'guest') {
                     loginLink.style.display = 'none';
                     logoutLink.style.display = 'block';
@@ -34,9 +36,15 @@
                     logoutLink.style.display = 'none';
                     myBookingsLink.style.display = 'none';
                 }
+                if (!adminLoggedIn && loggedIn && loggedIn !== 'guest') {
+                    adminLink.style.display = 'none';
+                } else {
+                    adminLink.style.display = 'block';
+                }
             }
             function logout() {
                 localStorage.removeItem('loggedIn');
+                localStorage.removeItem('admin-logged-in');
                 localStorage.removeItem('cart');
                 window.location.href = '/public/index.html';
             }
@@ -58,31 +66,40 @@
         <main>
             <section class="section-intro">
                 <div class="section-copy">
-                    <h2>Dine in style</h2>
-                    <p>Our restaurant management system brings the entire reservation experience online. Choose your table, select a pre-book menu, and relax while we take care of the rest.</p>
+                    <h2>Perfect reservations made easy</h2>
+                    <p>Maizban helps guests book tables, choose preferred dining settings, and enjoy a gorgeous restaurant atmosphere — all from a single online experience.</p>
+                    <div class="home-highlights">
+                        <article class="highlight-card">
+                            <h3>Fast table booking</h3>
+                            <p>Reserve your preferred dining time and choose the exact mood you want before arrival.</p>
+                        </article>
+                        <article class="highlight-card">
+                            <h3>Beautiful restaurant vibes</h3>
+                            <p>Showcase interiors, tables, and private areas so guests know exactly what to expect.</p>
+                        </article>
+                        <article class="highlight-card">
+                            <h3>Complete booking control</h3>
+                            <p>Guests and admins both get clear booking details, cancellations, and payment scanner support.</p>
+                        </article>
+                    </div>
                 </div>
-                <div class="feature-cards">
-                    <article class="feature-card">
-                        <h3>Easy Reservations</h3>
-                        <p>Book a table in seconds for any date and time with a beautiful, responsive interface.</p>
-                    </article>
-                    <article class="feature-card">
-                        <h3>Pre-book Menu</h3>
-                        <p>Select dishes ahead of time so your favorites are ready when you arrive.</p>
-                    </article>
-                    <article class="feature-card">
-                        <h3>Admin Control</h3>
-                        <p>Admins can manage bookings, handle cancellations, and keep menu items fresh.</p>
-                    </article>
+                <div class="intro-image-grid">
+                    <img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80" alt="Restaurant tables with warm lighting">
+                    <img src="https://images.unsplash.com/photo-1498654896293-37aacf113fd9?auto=format&fit=crop&w=800&q=80" alt="Elegant restaurant interior">
+                    <img src="https://images.unsplash.com/photo-1542736667-069246bdbc6d?auto=format&fit=crop&w=800&q=80" alt="Chef in restaurant kitchen">
+                    <img src="https://images.unsplash.com/photo-1528605248644-14dd04022da1?auto=format&fit=crop&w=800&q=80" alt="Restaurant exterior with tables">
                 </div>
             </section>
 
             <section class="gallery">
                 <h2>Restaurant Moments</h2>
                 <div class="gallery-grid">
-                    <img src="https://images.unsplash.com/photo-1555992336-c4b48a3dd3a1?auto=format&fit=crop&w=800&q=80" alt="Dining room image">
-                    <img src="https://images.unsplash.com/photo-1498654896293-37aacf113fd9?auto=format&fit=crop&w=800&q=80" alt="Food plating image">
-                    <img src="https://images.unsplash.com/photo-1555992336-03a23e2c2cc9?auto=format&fit=crop&w=800&q=80" alt="Wine and table image">
+                    <img src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80" alt="Restaurant dining hall">
+                    <img src="https://images.unsplash.com/photo-1497116963667-71b9a4c69c10?auto=format&fit=crop&w=800&q=80" alt="Luxury restaurant tables">
+                    <img src="https://images.unsplash.com/photo-1524758631624-e2822e304c36?auto=format&fit=crop&w=800&q=80" alt="Spacious dinner area">
+                    <img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80" alt="Cozy restaurant seating">
+                    <img src="https://images.unsplash.com/photo-1541544181721-8e6a3f9ca918?auto=format&fit=crop&w=800&q=80" alt="Restaurant kitchen preview">
+                    <img src="https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?auto=format&fit=crop&w=800&q=80" alt="Restaurant exterior building">
                 </div>
             </section>
 

@@ -16,9 +16,41 @@
                 <li id="my-bookings-link"><a href="/public/my-bookings.html">My Bookings</a></li>
                 <li id="login-link" style="display: none;"><a href="/public/login.html">Login</a></li>
                 <li id="logout-link"><a href="#" onclick="logout();return false;">Logout</a></li>
-                <li><a href="/public/admin.html">Admin</a></li>
+                <li id="admin-link"><a href="/public/admin.html">Admin</a></li>
             </ul>
         </nav>
+        <script>
+            function updateNavBar() {
+                const loggedIn = localStorage.getItem('loggedIn');
+                const adminLoggedIn = localStorage.getItem('admin-logged-in') === 'true';
+                const loginLink = document.getElementById('login-link');
+                const logoutLink = document.getElementById('logout-link');
+                const adminLink = document.getElementById('admin-link');
+
+                if (loggedIn && loggedIn !== 'guest') {
+                    loginLink.style.display = 'none';
+                    logoutLink.style.display = 'block';
+                } else {
+                    loginLink.style.display = 'block';
+                    logoutLink.style.display = 'none';
+                }
+                if (!adminLoggedIn && loggedIn && loggedIn !== 'guest') {
+                    adminLink.style.display = 'none';
+                } else {
+                    adminLink.style.display = 'block';
+                }
+            }
+
+            function logout() {
+                localStorage.removeItem('loggedIn');
+                localStorage.removeItem('userName');
+                localStorage.removeItem('cart');
+                localStorage.removeItem('admin-logged-in');
+                window.location.href = '/public/index.html';
+            }
+
+            window.addEventListener('load', updateNavBar);
+        </script>
 
         <header class="page-header">
             <div>
@@ -42,9 +74,8 @@
                 window.location.href = '/public/login.html';
                 return;
             }
-            const res = await fetch('/api/bookings');
-            const allBookings = await res.json();
-            const userBookings = allBookings.filter(b => b.email === email);
+            const res = await fetch(`/api/my-bookings?email=${encodeURIComponent(email)}`);
+            const userBookings = await res.json();
             const container = document.getElementById('user-bookings');
             
             if (userBookings.length === 0) {
@@ -82,9 +113,10 @@
                                 <strong>📋 Pre-booked Items:</strong>
                                 ${booking.menu.map(item => `
                                     <p style="margin: 4px 0; font-size: 0.95rem;">
-                                        ${item.name} x${item.quantity} — ₹${item.price * item.quantity}
+                                        ${item.name} x${item.quantity} — ₹${(item.price || 0) * (item.quantity || 1)}
                                     </p>
                                 `).join('')}
+                                <p style="margin-top: 10px; font-weight: 700;">Total: ₹${booking.menu.reduce((sum, item) => sum + ((item.price || 0) * (item.quantity || 1)), 0)}</p>
                             </div>
                         ` : '<p style="color: var(--muted);">No menu items pre-booked</p>'}
                     </div>

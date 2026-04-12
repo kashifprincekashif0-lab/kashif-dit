@@ -16,15 +16,17 @@
                 <li id="my-bookings-link" style="display: none;"><a href="/public/my-bookings.html">My Bookings</a></li>
                 <li id="login-link"><a href="/public/login.html">Login</a></li>
                 <li id="logout-link" style="display: none;"><a href="#" onclick="logout();return false;">Logout</a></li>
-                <li><a href="/public/admin.html">Admin</a></li>
+                <li id="admin-link"><a href="/public/admin.html">Admin</a></li>
             </ul>
         </nav>
         <script>
             function updateNavBar() {
                 const loggedIn = localStorage.getItem('loggedIn');
+                const adminLoggedIn = localStorage.getItem('admin-logged-in') === 'true';
                 const loginLink = document.getElementById('login-link');
                 const logoutLink = document.getElementById('logout-link');
                 const myBookingsLink = document.getElementById('my-bookings-link');
+                const adminLink = document.getElementById('admin-link');
                 if (loggedIn && loggedIn !== 'guest') {
                     loginLink.style.display = 'none';
                     logoutLink.style.display = 'block';
@@ -34,9 +36,15 @@
                     logoutLink.style.display = 'none';
                     myBookingsLink.style.display = 'none';
                 }
+                if (!adminLoggedIn && loggedIn && loggedIn !== 'guest') {
+                    adminLink.style.display = 'none';
+                } else {
+                    adminLink.style.display = 'block';
+                }
             }
             function logout() {
                 localStorage.removeItem('loggedIn');
+                localStorage.removeItem('admin-logged-in');
                 localStorage.removeItem('userName');
                 localStorage.removeItem('cart');
                 window.location.href = '/public/index.html';
@@ -61,11 +69,36 @@
                     <label for="date">Date</label>
                     <input type="date" id="date" required>
 
-                    <label for="time">Time</label>
-                    <input type="time" id="time" required>
+                    <label for="time">Time (Hours only)</label>
+                    <select id="time" required>
+                        <option value="10:00">10:00</option>
+                        <option value="11:00">11:00</option>
+                        <option value="12:00">12:00</option>
+                        <option value="13:00">13:00</option>
+                        <option value="14:00">14:00</option>
+                        <option value="15:00">15:00</option>
+                        <option value="16:00">16:00</option>
+                        <option value="17:00">17:00</option>
+                        <option value="18:00">18:00</option>
+                        <option value="19:00">19:00</option>
+                        <option value="20:00">20:00</option>
+                        <option value="21:00">21:00</option>
+                        <option value="22:00">22:00</option>
+                    </select>
 
                     <label for="people">Number of People</label>
-                    <input type="number" id="people" min="1" placeholder="2" required>
+                    <select id="people" required>
+                        <option value="1">1 person</option>
+                        <option value="2">2 people</option>
+                        <option value="3">3 people</option>
+                        <option value="4">4 people</option>
+                        <option value="5">5 people</option>
+                        <option value="6">6 people</option>
+                        <option value="7">7 people</option>
+                        <option value="8">8 people</option>
+                        <option value="9">9 people</option>
+                        <option value="10">10 people</option>
+                    </select>
 
                     <label>Pre-book Menu</label>
                     <button type="button" class="btn secondary" onclick="window.location.href='/public/menu.html'">Select Dishes</button>
@@ -108,8 +141,22 @@
             });
         }
 
+        function setMinDateToTomorrow() {
+            const dateInput = document.getElementById('date');
+            const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+            const year = tomorrow.getFullYear();
+            const month = String(tomorrow.getMonth() + 1).padStart(2, '0');
+            const day = String(tomorrow.getDate()).padStart(2, '0');
+            const minDate = `${year}-${month}-${day}`;
+            dateInput.min = minDate;
+            if (!dateInput.value) {
+                dateInput.value = minDate;
+            }
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             renderSelectedMenu();
+            setMinDateToTomorrow();
             
             // Pre-fill name if logged in
             const userName = localStorage.getItem('userName');
@@ -148,9 +195,16 @@
                     const data = await res.json();
                     
                     if (res.ok && data.success) {
-                        alert('✅ Booking confirmed!\n\nConfirmation: ' + data.bookingId + '\n' + data.message);
                         localStorage.removeItem('cart');
-                        window.location.href = '/public/my-bookings.html';
+                        renderSelectedMenu();
+                        alert('✅ Booking confirmed for ' + name + ' (' + loggedIn + '). Thank you!');
+                        submitBtn.textContent = originalText;
+                        submitBtn.disabled = false;
+                        document.getElementById('booking-form').reset();
+                        setMinDateToTomorrow();
+                        if (userName) {
+                            document.getElementById('name').value = userName;
+                        }
                     } else {
                         alert('❌ Booking failed: ' + (data.message || 'Please try again'));
                         submitBtn.textContent = originalText;

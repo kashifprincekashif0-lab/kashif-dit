@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Booking Payment</title>
+    <link rel="stylesheet" href="/public/css/style.css">
+</head>
+<body>
+    <div class="page-wrapper">
+        <nav class="top-nav">
+            <div class="nav-brand">Maizban</div>
+            <ul>
+                <li><a href="/public/index.html">Home</a></li>
+                <li><a href="/public/menu.html">Menu</a></li>
+                <li id="my-bookings-link" style="display: none;"><a href="/public/my-bookings.html">My Bookings</a></li>
+                <li id="login-link"><a href="/public/login.html">Login</a></li>
+                <li id="logout-link" style="display: none;"><a href="#" onclick="logout();return false;">Logout</a></li>
+                <li id="admin-link"><a href="/public/admin.html">Admin</a></li>
+            </ul>
+        </nav>
+        <main class="confirmation-page">
+            <div class="confirmation-card">
+                <h1>Complete Your Booking</h1>
+                <p>This page shows your reserved items, booking details, and the payment scanner code. Pre-payment is optional.</p>
+                <div id="confirmation-content" class="confirmation-details"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        function updateNavBar() {
+            const loggedIn = localStorage.getItem('loggedIn');
+            const adminLoggedIn = localStorage.getItem('admin-logged-in') === 'true';
+            const loginLink = document.getElementById('login-link');
+            const logoutLink = document.getElementById('logout-link');
+            const myBookingsLink = document.getElementById('my-bookings-link');
+            const adminLink = document.getElementById('admin-link');
+
+            if (loggedIn && loggedIn !== 'guest') {
+                loginLink.style.display = 'none';
+                logoutLink.style.display = 'block';
+                myBookingsLink.style.display = 'block';
+            } else {
+                loginLink.style.display = 'block';
+                logoutLink.style.display = 'none';
+                myBookingsLink.style.display = 'none';
+            }
+            if (!adminLoggedIn && loggedIn && loggedIn !== 'guest') {
+                adminLink.style.display = 'none';
+            } else {
+                adminLink.style.display = 'block';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('loggedIn');
+            localStorage.removeItem('admin-logged-in');
+            localStorage.removeItem('userName');
+            localStorage.removeItem('cart');
+            window.location.href = '/public/index.html';
+        }
+
+        async function loadConfirmation() {
+            const params = new URLSearchParams(window.location.search);
+            const bookingId = params.get('bookingId');
+            const content = document.getElementById('confirmation-content');
+            if (!bookingId) {
+                content.innerHTML = '<div class="empty-state"><p>Booking ID missing. Please go back and try again.</p></div>';
+                return;
+            }
+
+            try {
+                const [bookingRes, scannerRes] = await Promise.all([
+                    fetch(`/api/booking?id=${encodeURIComponent(bookingId)}`),
+                    fetch('/api/settings/scanner')
+                ]);
+
+                if (!bookingRes.ok) {
+                    content.innerHTML = '<div class="empty-state"><p>Booking not found. Please check your reservation.</p></div>';
+                    return;
+                }
+
+                const booking = await bookingRes.json();
+                const scanner = scannerRes.ok ? await scannerRes.json() : { imageUrl: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80' };
+                const menuItems = booking.menu && booking.menu.length > 0
+                    ? booking.menu.map(item => `<li>${item.name} x${item.quantity} — ₹${(item.price || 0) * (item.quantity || 1)}</li>`).join('')
+                    : '<li>No items selected</li>';
+                const totalAmount = booking.menu && booking.menu.length > 0
+                    ? booking.menu.reduce((sum, item) => sum + ((item.price || 0) * (item.quantity || 1)), 0)
+                    : 0;
+                const itemCount = booking.menu ? booking.menu.length : 0;
+
+                content.innerHTML = `
+                    <div class="confirmation-summary">
+                        <h2>Booking Details</h2>
+                        <p><strong>Date:</strong> ${booking.date || 'N/A'}</p>
+                        <p><strong>Time:</strong> ${booking.time || 'N/A'}</p>
+                        <p><strong>Guests:</strong> ${booking.people || 'N/A'}</p>
+                        <p><strong>Number of selected items:</strong> ${itemCount}</p>
+                        <div style="margin-top:18px;"><strong>Items & amounts</strong><ul>${menuItems}</ul></div>
+                        <p style="margin-top: 16px; font-size: 1rem; font-weight: 700;"><strong>Total Amount:</strong> ₹${totalAmount}</p>
+                        <p style="margin-top: 12px; color: var(--muted);">Pre-payment is optional. Show this code to the restaurant staff or pay after arrival.</p>
+                    </div>
+                    <div class="scanner-preview-card">
+                        <h2>Payment Scanner</h2>
+                        <p>Show this QR or scanner image to the restaurant staff.</p>
+                        <div class="scanner-preview">
+                            <img src="${scanner.imageUrl}" alt="Payment scanner image">
+                        </div>
+                    </div>
+                `;
+            } catch (err) {
+                console.error('Confirmation load failed:', err);
+                content.innerHTML = '<div class="empty-state"><p>Unable to load booking details right now.</p></div>';
+            }
+        }
+
+        window.addEventListener('load', () => {
+            updateNavBar();
+            loadConfirmation();
+        });
+    </script>
+</body>
+</html>

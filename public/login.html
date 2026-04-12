@@ -16,15 +16,105 @@
                 <li id="my-bookings-link-login" style="display: none;"><a href="/public/my-bookings.html">My Bookings</a></li>
                 <li id="login-link-login"><a href="/public/login.html">Login</a></li>
                 <li id="logout-link-login" style="display: none;"><a href="#" onclick="logout();return false;">Logout</a></li>
-                <li><a href="/public/admin.html">Admin</a></li>
+                <li id="admin-link"><a href="/public/admin.html">Admin</a></li>
+            </ul>
+        </nav>
+
+        <main class="auth-page">
+            <section class="auth-card">
+                <h1>Login</h1>
+                <p>Enter your details to continue or skip login and browse as guest.</p>
+                <form id="login-form">
+                    <label for="name">Full Name</label>
+                    <input type="text" id="name" placeholder="Your full name" required>
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" placeholder="you@example.com" required>
+                    <button class="btn primary" type="submit">Login</button>
+                    <button class="btn secondary" type="button" onclick="skipLogin()">Skip</button>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        function updateNavBar() {
+            const loggedIn = localStorage.getItem('loggedIn');
+            const adminLoggedIn = localStorage.getItem('admin-logged-in') === 'true';
+            const loginLink = document.getElementById('login-link-login');
+            const logoutLink = document.getElementById('logout-link-login');
+            const myBookingsLink = document.getElementById('my-bookings-link-login');
+            const adminLink = document.getElementById('admin-link');
+            if (loggedIn && loggedIn !== 'guest') {
+                loginLink.style.display = 'none';
+                logoutLink.style.display = 'block';
+                myBookingsLink.style.display = 'block';
+            } else {
+                loginLink.style.display = 'block';
+                logoutLink.style.display = 'none';
+                myBookingsLink.style.display = 'none';
+            }
+            if (!adminLoggedIn && loggedIn && loggedIn !== 'guest') {
+                adminLink.style.display = 'none';
+            } else {
+                adminLink.style.display = 'block';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('loggedIn');
+            localStorage.removeItem('admin-logged-in');
+            localStorage.removeItem('userName');
+            localStorage.removeItem('cart');
+            window.location.href = '/public/index.html';
+        }
+
+        function skipLogin() {
+            localStorage.setItem('loggedIn', 'guest');
+            window.location.href = '/public/index.html';
+        }
+
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('name').value;
+            const email = document.getElementById('email').value;
+            localStorage.setItem('loggedIn', email);
+            localStorage.setItem('userName', name);
+            window.location.href = '/public/index.html';
+        });
+
+        window.addEventListener('load', updateNavBar);
+    </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login</title>
+    <link rel="stylesheet" href="/public/css/style.css">
+</head>
+<body>
+    <div class="page-wrapper">
+        <nav class="top-nav">
+            <div class="nav-brand">Maizban</div>
+            <ul>
+                <li><a href="/public/index.html">Home</a></li>
+                <li><a href="/public/menu.html">Menu</a></li>
+                <li id="my-bookings-link-login" style="display: none;"><a href="/public/my-bookings.html">My Bookings</a></li>
+                <li id="login-link-login"><a href="/public/login.html">Login</a></li>
+                <li id="logout-link-login" style="display: none;"><a href="#" onclick="logout();return false;">Logout</a></li>
+                <li id="admin-link"><a href="/public/admin.html">Admin</a></li>
             </ul>
         </nav>
         <script>
             function updateNavBar() {
                 const loggedIn = localStorage.getItem('loggedIn');
+                const adminLoggedIn = localStorage.getItem('admin-logged-in') === 'true';
                 const loginLink = document.getElementById('login-link-login');
                 const logoutLink = document.getElementById('logout-link-login');
                 const myBookingsLink = document.getElementById('my-bookings-link-login');
+                const adminLink = document.getElementById('admin-link');
                 if (loggedIn && loggedIn !== 'guest') {
                     loginLink.style.display = 'none';
                     logoutLink.style.display = 'block';
@@ -34,9 +124,15 @@
                     logoutLink.style.display = 'none';
                     myBookingsLink.style.display = 'none';
                 }
+                if (!adminLoggedIn && loggedIn && loggedIn !== 'guest') {
+                    adminLink.style.display = 'none';
+                } else {
+                    adminLink.style.display = 'block';
+                }
             }
             function logout() {
                 localStorage.removeItem('loggedIn');
+                localStorage.removeItem('admin-logged-in');
                 localStorage.removeItem('userName');
                 localStorage.removeItem('cart');
                 window.location.href = '/public/index.html';
