@@ -295,7 +295,7 @@ img {
     padding: 40px 24px;
 }
 
-..auth-card,
+....auth-card,
 .admin-card,
 .menu-form {
     width: min(520px, 100%);
@@ -304,6 +304,33 @@ img {
     padding: 32px;
     border: 1px solid var(--border);
     box-shadow: 0 24px 70px rgba(0, 0, 0, 0.08);
+}
+
+.field-error {
+    color: #fb7185;
+    font-size: 0.95rem;
+    min-height: 22px;
+    margin-top: -8px;
+    margin-bottom: 6px;
+}
+
+.auth-footer {
+    margin-top: 18px;
+    font-size: 0.95rem;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.auth-footer a {
+    color: var(--primary);
+    text-decoration: none;
+}
+
+.auth-footer a:hover {
+    text-decoration: underline;
 }
 
 .auth-tabs {
@@ -491,6 +518,101 @@ img {
 .admin-item-actions {
     display: flex;
     gap: 10px;
+}
+
+.payment-page {
+    display: grid;
+    place-items: center;
+    min-height: calc(100vh - 100px);
+    padding: 40px 24px;
+}
+
+.payment-card {
+    width: min(1080px, 100%);
+    display: grid;
+    gap: 24px;
+    padding: 32px;
+    border-radius: 28px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.1);
+}
+
+.payment-header h1 {
+    margin-top: 0;
+}
+
+.payment-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 24px;
+}
+
+.payment-section {
+    background: var(--surface-soft);
+    border-radius: 24px;
+    padding: 24px;
+    border: 1px solid rgba(91, 156, 255, 0.14);
+}
+
+.payment-section h2 {
+    margin-top: 0;
+}
+
+.booking-items ul {
+    list-style: disc;
+    padding-left: 20px;
+    margin: 12px 0 0;
+    color: var(--text);
+}
+
+.booking-items li {
+    margin-bottom: 10px;
+}
+
+.total-amount {
+    margin-top: 18px;
+    font-size: 1.05rem;
+}
+
+.scanner-card {
+    display: grid;
+    gap: 18px;
+}
+
+.scanner-preview {
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: var(--surface);
+    border-radius: 22px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.scanner-preview img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 18px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.12);
+}
+
+.payment-actions {
+    display: grid;
+    gap: 14px;
+    margin-top: 10px;
+}
+
+.screenshot-form input[type="file"] {
+    width: 100%;
+    border-radius: 16px;
+}
+
+@media (max-width: 900px) {
+    .payment-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
     flex-wrap: wrap;
 }
 

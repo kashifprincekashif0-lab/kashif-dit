@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment | Maizban</title>
+  <link rel="stylesheet" href="/public/css/style.css">
+</head>
+<body>
+  <div class="page-wrapper">
+    <nav class="top-nav">
+      <div class="nav-brand">Maizban</div>
+      <ul>
+        <li><a href="/public/index.html">Home</a></li>
+        <li><a href="/public/menu.html">Menu</a></li>
+        <li id="my-bookings-link" style="display: none;"><a href="/public/my-bookings.html">My Bookings</a></li>
+        <li id="login-link"><a href="/public/login.html">Login</a></li>
+        <li id="logout-link" style="display: none;"><a href="#" onclick="logout();return false;">Logout</a></li>
+        <li id="admin-link"><a href="/public/admin.html">Admin</a></li>
+      </ul>
+    </nav>
+
+    <main class="payment-page">
+      <section class="payment-card">
+        <div class="payment-header">
+          <h1>Payment</h1>
+          <p>Payment is optional. You can pay now or pay at the restaurant.</p>
+          <p>If payment is done, please show the screenshot to staff when you visit the restaurant.</p>
+        </div>
+
+        <div class="payment-grid">
+          <div class="payment-section booking-details">
+            <h2>Booking Details</h2>
+            <p><strong>Customer:</strong> <span id="detail-name">Loading...</span></p>
+            <p><strong>Date:</strong> <span id="detail-date">Loading...</span></p>
+            <p><strong>Time:</strong> <span id="detail-time">Loading...</span></p>
+            <p><strong>Guests:</strong> <span id="detail-people">Loading...</span></p>
+            <p><strong>Payment Status:</strong> <span id="detail-status">Loading...</span></p>
+            <div class="booking-items">
+              <h3>Ordered Items</h3>
+              <ul id="detail-items"></ul>
+            </div>
+            <p class="total-amount"><strong>Total Bill:</strong> ₹<span id="detail-total">0</span></p>
+          </div>
+
+          <div class="payment-section scanner-card">
+            <h2>Payment Scanner</h2>
+            <p>Scan this QR code with your payment app, or show it to staff in the restaurant.</p>
+            <div class="scanner-preview">
+              <img id="scanner-image" src="" alt="Payment QR code">
+            </div>
+            <div class="payment-actions">
+              <button id="paid-button" class="btn primary" type="button">I Have Paid</button>
+              <button id="skip-button" class="btn secondary" type="button">Pay at Restaurant</button>
+            </div>
+            <div id="payment-message" class="field-error" style="min-height: 24px;"></div>
+            <div id="screenshot-form" class="screenshot-form" style="display:none; margin-top:18px;">
+              <label for="payment-screenshot">Upload payment screenshot</label>
+              <input type="file" id="payment-screenshot" accept="image/*" style="margin-top: 8px; padding: 10px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 14px; color: var(--text); width: 100%;" />
+              <button id="submit-screenshot" class="btn primary" type="button" style="margin-top: 14px;">Submit Screenshot</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/public/js/script.js"></script>
+  <script>
+    let currentBookingId = null;
+    let currentBooking = null;
+
+    async function loadPaymentPage() {
+      const params = new URLSearchParams(window.location.search);
+      let bookingId = params.get('bookingId');
+      if (!bookingId) {
+        const pathParts = window.location.pathname.split('/').filter(Boolean);
+        bookingId = pathParts[pathParts.length - 1];
+      }
+      console.log('Loading payment page for bookingId:', bookingId);
+      currentBookingId = bookingId;
+      const statusEl = document.getElementById('detail-status');
+      const messageEl = document.getElementById('payment-message');
+      const paidButton = document.getElementById('paid-button');
+      const skipButton = document.getElementById('skip-button');
+      const screenshotForm = document.getElementById('screenshot-form');
+
+      if (!bookingId) {
+        messageEl.textContent = 'Booking ID missing. Please return to booking page.';
+        return;
+      }
+
+      try {
+        const response = await fetch(`/api/payment/${encodeURIComponent(bookingId)}`);
+        if (!response.ok) {
+          let data;
+          try {
+            data = await response.json();
+          } catch (jsonErr) {
+            console.error('Error parsing payment API error response:', jsonErr);
+          }
+          messageEl.textContent = (data && data.message) || 'Unable to load payment details.';
+          return;
+        }
+
+        const data = await response.json();
+        currentBooking = data.booking;
+        const booking = data.booking;
+        const items = booking.menu && booking.menu.length ? booking.menu : [];
+        const total = items.reduce((sum, item) => sum + ((item.price || 0) * (item.quantity || 1)), 0);
+
+        document.getElementById('detail-name').textContent = booking.name || 'N/A';
+        document.getElementById('detail-date').textContent = booking.date || 'N/A';
+        document.getElementById('detail-time').textContent = booking.time || 'N/A';
+        document.getElementById('detail-people').textContent = booking.people || 'N/A';
+        document.getElementById('detail-status').textContent = booking.paymentStatus || 'pending';
+        document.getElementById('detail-total').textContent = total;
+
+        const list = document.getElementById('detail-items');
+        list.innerHTML = items.length > 0 ? items.map(item => `<li>${item.name} x${item.quantity || 1} — ₹${(item.price || 0) * (item.quantity || 1)}</li>`).join('') : '<li>No items selected</li>';
+        document.getElementById('scanner-image').src = data.imageUrl || '/public/css/placeholder.png';
+
+        if (booking.paymentStatus === 'paid') {
+          statusEl.textContent = 'paid';
+          messageEl.textContent = 'Payment already confirmed. Thank you!';
+          paidButton.disabled = true;
+          skipButton.disabled = true;
+          screenshotForm.style.display = 'none';
+        }
+      } catch (err) {
+        console.error('Payment page load failed:', err);
+        messageEl.textContent = 'Unable to load payment details. Please try again later.';
+      }
+    }
+
+    async function updatePaymentStatus(paid, screenshotData) {
+      const response = await fetch('/api/payment/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bookingId: currentBookingId, paid, screenshotData })
+      });
+      return response.json();
+    }
+
+    async function handlePayment() {
+      const messageEl = document.getElementById('payment-message');
+      const screenshotForm = document.getElementById('screenshot-form');
+      messageEl.textContent = '';
+      screenshotForm.style.display = 'block';
+      messageEl.textContent = 'Upload your payment screenshot if available, then click Submit Screenshot.';
+    }
+
+    async function handleSkipPayment() {
+      const messageEl = document.getElementById('payment-message');
+      messageEl.textContent = 'Payment skipped. Please pay at the restaurant when you arrive.';
+      await updatePaymentStatus(false);
+      document.getElementById('detail-status').textContent = 'pending';
+      document.getElementById('paid-button').disabled = true;
+      document.getElementById('skip-button').disabled = true;
+    }
+
+    async function handleSubmitScreenshot() {
+      const fileInput = document.getElementById('payment-screenshot');
+      const messageEl = document.getElementById('payment-message');
+      if (!fileInput.files || fileInput.files.length === 0) {
+        messageEl.textContent = 'Please choose a screenshot file first.';
+        return;
+      }
+      const file = fileInput.files[0];
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const screenshotData = reader.result;
+        const result = await updatePaymentStatus(true, screenshotData);
+        if (result.success) {
+          messageEl.textContent = 'Payment confirmed. Please show this page or screenshot to staff.';
+          document.getElementById('detail-status').textContent = 'paid';
+          document.getElementById('paid-button').disabled = true;
+          document.getElementById('skip-button').disabled = true;
+          document.getElementById('submit-screenshot').disabled = true;
+        } else {
+          messageEl.textContent = result.message || 'Could not confirm payment.';
+        }
+      };
+      reader.onerror = () => {
+        messageEl.textContent = 'Unable to read screenshot file.';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('paid-button').addEventListener('click', handlePayment);
+    document.getElementById('skip-button').addEventListener('click', handleSkipPayment);
+    document.getElementById('submit-screenshot').addEventListener('click', handleSubmitScreenshot);
+
+    window.addEventListener('load', () => {
+      updateNavBar();
+      loadPaymentPage();
+    });
+  </script>
+</body>
+</html>

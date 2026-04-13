@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account | Maizban</title>
+  <link rel="stylesheet" href="/public/css/style.css">
+</head>
+<body>
+  <div class="page-wrapper">
+    <nav class="top-nav">
+      <div class="nav-brand">Maizban</div>
+      <ul>
+        <li><a href="/public/index.html">Home</a></li>
+        <li><a href="/public/menu.html">Menu</a></li>
+        <li id="my-bookings-link-signup" style="display: none;"><a href="/public/my-bookings.html">My Bookings</a></li>
+        <li id="login-link-signup"><a href="/public/login.html">Login</a></li>
+        <li id="logout-link-signup" style="display: none;"><a href="#" onclick="logout();return false;">Logout</a></li>
+        <li id="admin-link"><a href="/public/admin.html">Admin</a></li>
+      </ul>
+    </nav>
+
+    <main class="auth-page">
+      <section class="auth-card">
+        <h1>Create Account</h1>
+        <p>Create a new account so you can book tables and manage your bookings.</p>
+        <form id="signup-form" novalidate>
+          <label for="name">Full Name</label>
+          <input type="text" id="name" name="name" placeholder="Your full name">
+          <div class="field-error" id="name-error"></div>
+
+          <label for="email">Email Address</label>
+          <input type="email" id="email" name="email" placeholder="you@example.com">
+          <div class="field-error" id="email-error"></div>
+
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" placeholder="Enter a secure password">
+          <div class="field-error" id="password-error"></div>
+
+          <label for="confirm-password">Confirm Password</label>
+          <input type="password" id="confirm-password" name="confirm-password" placeholder="Confirm your password">
+          <div class="field-error" id="confirm-password-error"></div>
+
+          <div class="field-error" id="signup-error"></div>
+          <div class="field-error" id="signup-success" style="color: #34d399;"></div>
+
+          <button class="btn primary" type="submit">Create Account</button>
+        </form>
+        <div class="auth-footer">
+          <span>Already have an account?</span>
+          <a href="/public/login.html">Login</a>
+          <span>•</span>
+          <a href="/public/forgot-password.html">Forgot password?</a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/public/js/script.js"></script>
+  <script>
+    function clearErrors() {
+      clearFieldErrors('name-error', 'email-error', 'password-error', 'confirm-password-error', 'signup-error', 'signup-success');
+    }
+
+    document.getElementById('signup-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearErrors();
+
+      const name = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const confirmPassword = document.getElementById('confirm-password').value.trim();
+      let hasError = false;
+
+      if (!name) {
+        document.getElementById('name-error').textContent = 'Full name is required.';
+        hasError = true;
+      }
+      if (!email) {
+        document.getElementById('email-error').textContent = 'Email is required.';
+        hasError = true;
+      } else if (!validateEmail(email)) {
+        document.getElementById('email-error').textContent = 'Enter a valid email.';
+        hasError = true;
+      }
+      if (!password) {
+        document.getElementById('password-error').textContent = 'Password is required.';
+        hasError = true;
+      }
+      if (!confirmPassword) {
+        document.getElementById('confirm-password-error').textContent = 'Please confirm your password.';
+        hasError = true;
+      } else if (password !== confirmPassword) {
+        document.getElementById('confirm-password-error').textContent = 'Passwords do not match.';
+        hasError = true;
+      }
+
+      if (hasError) {
+        return;
+      }
+
+      try {
+        const response = await fetch('/api/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, password })
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          document.getElementById('signup-error').textContent = data.message || 'Could not create account.';
+          return;
+        }
+
+        document.getElementById('signup-success').textContent = 'Account created. Redirecting to login...';
+        setTimeout(() => {
+          window.location.href = '/public/login.html';
+        }, 1400);
+      } catch (error) {
+        console.error('Signup failed:', error);
+        document.getElementById('signup-error').textContent = 'Unable to reach server. Please try again.';
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', updateNavBar);
+  </script>
+</body>
+</html>

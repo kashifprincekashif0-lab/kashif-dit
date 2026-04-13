@@ -2,7 +2,9 @@ const http = require('http');
 const url = require('url');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { MongoClient, ObjectId } = require('mongodb');
+const bcrypt = require('bcrypt');
 const nodemailer = require('nodemailer');
 
 const uri = 'mongodb://abdulrasheed8223:abdulrash@ac-keceybh-shard-00-00.qez08g9.mongodb.net:27017,ac-keceybh-shard-00-01.qez08g9.mongodb.net:27017,ac-keceybh-shard-00-02.qez08g9.mongodb.net:27017/resturant?ssl=true&authSource=admin&replicaSet=atlas-jhg8jd-shard-0';
@@ -11,6 +13,9 @@ let dbConnected = false;
 let inMemoryBookings = [];
 let inMemoryUsers = [];
 let inMemoryOtps = {};
+let inMemoryResets = {};
+let emailTransporter = null;
+let usingEthereal = false;
 
 const defaultMenu = [
   { name: 'Garlic Bread', price: 180, category: 'Starter', image: 'https://images.unsplash.com/photo-1551782450-a2132b4ba21d?auto=format&fit=crop&w=800&q=80' },
@@ -100,6 +105,96 @@ function getDb() {
   return dbConnected ? client.db('restaurant') : null;
 }
 
+async function hashPassword(password) {
+  return bcrypt.hash(password, 10);
+}
+
+async function createMailer() {
+  if (emailTransporter) {
+    return emailTransporter;
+  }
+
+  const user = process.env.EMAIL_USER;
+  const pass = process.env.EMAIL_PASS;
+  const host = process.env.EMAIL_HOST || 'smtp.gmail.com';
+  const port = parseInt(process.env.EMAIL_PORT, 10) || 465;
+  const secure = process.env.EMAIL_SECURE ? process.env.EMAIL_SECURE === 'true' : true;
+  const service = process.env.EMAIL_SERVICE || 'gmail';
+
+  if (!user || !pass) {
+    throw new Error('Email credentials not configured. Set EMAIL_USER and EMAIL_PASS environment variables.');
+  }
+
+  console.log('Using SMTP transporter for email delivery.');
+  emailTransporter = nodemailer.createTransport({
+    service,
+    host,
+    port,
+    secure,
+    auth: { user, pass }
+  });
+
+  return emailTransporter;
+}
+
+function buildAppUrl(req) {
+  const protocol = req.headers['x-forwarded-proto'] || 'http';
+  const host = req.headers.host || 'localhost:3000';
+  return `${protocol}://${host}`;
+}
+
+async function saveResetToken(email, token) {
+  const expires = Date.now() + 60 * 60 * 1000;
+  const db = getDb();
+  if (db) {
+    const resets = db.collection('passwordResets');
+    await resets.updateOne({ email }, { $set: { email, token, expires } }, { upsert: true });
+  } else {
+    inMemoryResets[token] = { email, token, expires };
+  }
+}
+
+async function getResetRecordByToken(token) {
+  const db = getDb();
+  if (db) {
+    const resets = db.collection('passwordResets');
+    return resets.findOne({ token });
+  }
+  return inMemoryResets[token];
+}
+
+async function deleteResetToken(token) {
+  const db = getDb();
+  if (db) {
+    const resets = db.collection('passwordResets');
+    await resets.deleteOne({ token });
+  } else {
+    delete inMemoryResets[token];
+  }
+}
+
+async function sendPasswordResetEmail(email, link) {
+  try {
+    const transporter = await createMailer();
+    const mailOptions = {
+      from: '"Maizban Support" <noreply@maizban.com>',
+      to: email,
+      subject: 'Maizban Password Reset',
+      text: `You requested a password reset. Click the link below to reset your password:\n\n${link}\n\nIf you did not request this, ignore this message.`,
+      html: `<p>You requested a password reset.</p><p><a href="${link}">Reset your password</a></p><p>If you did not request this, ignore this message.</p>`
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+    if (usingEthereal) {
+      console.log('Password reset test email URL:', nodemailer.getTestMessageUrl(info));
+    }
+    return { success: true, testUrl: usingEthereal ? nodemailer.getTestMessageUrl(info) : null };
+  } catch (err) {
+    console.error('Password reset email send failed:', err);
+    return { success: false, error: err.message };
+  }
+}
+
 async function getScannerImage() {
   const db = getDb();
   if (!db) return scannerSetting;
@@ -135,22 +230,23 @@ async function saveUser(user) {
 }
 
 async function updateUserPassword(email, password) {
+  const hashedPassword = await hashPassword(password);
   const db = getDb();
   if (db) {
     const users = db.collection('users');
-    await users.updateOne({ email }, { $set: { password } });
+    await users.updateOne({ email }, { $set: { password: hashedPassword } });
     return;
   }
   const user = inMemoryUsers.find(u => u.email === email);
-  if (user) user.password = password;
+  if (user) user.password = hashedPassword;
 }
 
 async function saveOtpCode(email, otp) {
-  const expires = Date.now() + 10 * 60 * 1000;
+  const expires = Date.now() + 5 * 60 * 1000;
   const db = getDb();
   if (db) {
-    const otps = db.collection('passwordResets');
-    await otps.updateOne({ email }, { $set: { otp, expires } }, { upsert: true });
+    const users = db.collection('users');
+    await users.updateOne({ email }, { $set: { otp, otpExpiry: expires } });
   } else {
     inMemoryOtps[email] = { otp, expires };
   }
@@ -159,9 +255,9 @@ async function saveOtpCode(email, otp) {
 async function verifyOtpCode(email, otp) {
   const db = getDb();
   if (db) {
-    const otps = db.collection('passwordResets');
-    const record = await otps.findOne({ email, otp });
-    return record && record.expires > Date.now();
+    const users = db.collection('users');
+    const user = await users.findOne({ email, otp });
+    return user && user.otpExpiry && user.otpExpiry > Date.now();
   }
   const record = inMemoryOtps[email];
   return record && record.otp === otp && record.expires > Date.now();
@@ -170,30 +266,55 @@ async function verifyOtpCode(email, otp) {
 async function deleteOtpCode(email) {
   const db = getDb();
   if (db) {
-    const otps = db.collection('passwordResets');
-    await otps.deleteOne({ email });
+    const users = db.collection('users');
+    await users.updateOne({ email }, { $unset: { otp: '', otpExpiry: '' } });
   } else {
     delete inMemoryOtps[email];
   }
 }
 
+async function createResetToken(email) {
+  const resetToken = crypto.randomBytes(24).toString('hex');
+  const resetTokenExpiry = Date.now() + 15 * 60 * 1000;
+  const db = getDb();
+  if (db) {
+    const users = db.collection('users');
+    await users.updateOne({ email }, { $set: { resetToken, resetTokenExpiry } });
+  }
+  return resetToken;
+}
+
+async function getUserByResetToken(token) {
+  if (!token) return null;
+  const db = getDb();
+  if (db) {
+    const users = db.collection('users');
+    const user = await users.findOne({ resetToken: token });
+    if (!user || !user.resetTokenExpiry || user.resetTokenExpiry <= Date.now()) {
+      return null;
+    }
+    return user;
+  }
+  return null;
+}
+
+async function clearResetToken(email) {
+  const db = getDb();
+  if (db) {
+    const users = db.collection('users');
+    await users.updateOne({ email }, { $unset: { resetToken: '', resetTokenExpiry: '' } });
+  }
+}
+
 async function sendOtpEmail(email, otp) {
   try {
-    const transporter = nodemailer.createTransport({
-      host: 'smtp.ethereal.email',
-      port: 587,
-      secure: false,
-      auth: {
-        user: 'swnzo6nwxc4foryt@ethereal.email',
-        pass: 'Z14rrcD3eqanY5PQUJ'
-      }
-    });
-
+    const transporter = await createMailer();
     const mailOptions = {
       from: '"Maizban Support" <noreply@maizban.com>',
       to: email,
       subject: 'Maizban Password Reset OTP',
-      text: `Your password reset code is ${otp}. It will expire in 10 minutes.`
+      text: `Your Maizban password reset code is: ${otp}. It expires in 5 minutes.`,
+      html: `<p>Your Maizban password reset code is: <strong>${otp}</strong>.</p><p>It expires in 5 minutes.</p>`
     };
 
     await transporter.sendMail(mailOptions);
@@ -323,7 +444,40 @@ const server = http.createServer(async (req, res) => {
   const parsedUrl = url.parse(req.url, true);
   const pathname = parsedUrl.pathname;
 
-  // Serve static files
+  // Serve payment page directly for clean URLs
+  if (pathname === '/payment' && req.method === 'GET') {
+    res.writeHead(400, { 'Content-Type': 'text/html' });
+    res.end('<h1>Payment page requires a booking ID.</h1><p>Please return to the booking page and try again.</p>');
+    return;
+  }
+
+  if (pathname.startsWith('/payment/') && req.method === 'GET') {
+    console.log('Payment page requested:', pathname);
+    fs.readFile(path.join(__dirname, 'public', 'payment.html'), (err, data) => {
+      if (err) {
+        res.writeHead(404);
+        res.end('File not found');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(data);
+    });
+    return;
+  }
+
+  if (pathname.startsWith('/reset-password/') && req.method === 'GET') {
+    fs.readFile(path.join(__dirname, 'public', 'reset-password.html'), (err, data) => {
+      if (err) {
+        res.writeHead(404);
+        res.end('File not found');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(data);
+    });
+    return;
+  }
+
   if (pathname.startsWith('/public/')) {
     const filePath = path.join(__dirname, pathname.slice(1));
     fs.readFile(filePath, (err, data) => {
@@ -371,6 +525,8 @@ const server = http.createServer(async (req, res) => {
         booking._id = bookingId;
         booking.timestamp = new Date();
         booking.status = 'confirmed';
+        booking.paymentStatus = 'pending';
+        booking.paymentScreenshot = null;
 
         const db = getDb();
         
@@ -418,10 +574,11 @@ const server = http.createServer(async (req, res) => {
     const allBookings = await bookings.find({}).toArray();
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(allBookings));
-  } else if (pathname === '/api/booking' && req.method === 'GET') {
-    // Return a single booking by id, used on the booking confirmation page.
-    const id = parsedUrl.query.id;
-    if (!id) {
+  } else if (pathname.startsWith('/api/payment/') && req.method === 'GET') {
+    const pathParts = pathname.split('/').filter(Boolean);
+    const bookingId = pathParts[pathParts.length - 1];
+    console.log('API payment lookup for bookingId:', bookingId);
+    if (!bookingId) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: false, message: 'Booking id required' }));
       return;
@@ -430,17 +587,90 @@ const server = http.createServer(async (req, res) => {
     let booking;
     if (db) {
       const bookings = db.collection('bookings');
-      booking = await bookings.findOne({ _id: id });
+      booking = await bookings.findOne({ _id: bookingId });
     } else {
-      booking = inMemoryBookings.find(b => b._id === id);
+      booking = inMemoryBookings.find(b => b._id === bookingId);
     }
     if (!booking) {
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: false, message: 'Booking not found' }));
       return;
     }
+    const imageUrl = await getScannerImage();
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(booking));
+    res.end(JSON.stringify({ success: true, booking, imageUrl }));
+  } else if (pathname === '/api/payment/confirm' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', async () => {
+      try {
+        const { bookingId, paid, screenshotData } = JSON.parse(body);
+        if (!bookingId) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Booking id required' }));
+          return;
+        }
+
+        const db = getDb();
+        const update = {
+          paymentStatus: paid ? 'paid' : 'pending'
+        };
+        if (screenshotData) {
+          update.paymentScreenshot = screenshotData;
+        }
+
+        if (db) {
+          const bookings = db.collection('bookings');
+          await bookings.updateOne({ _id: bookingId }, { $set: update });
+        } else {
+          const booking = inMemoryBookings.find(b => b._id === bookingId);
+          if (booking) {
+            booking.paymentStatus = update.paymentStatus;
+            if (screenshotData) {
+              booking.paymentScreenshot = screenshotData;
+            }
+          }
+        }
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, paymentStatus: update.paymentStatus }));
+      } catch (err) {
+        console.error('Payment confirm error:', err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: 'Unable to update payment status' }));
+      }
+    });
+  } else if (pathname === '/api/upload-screenshot' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', async () => {
+      try {
+        const { bookingId, screenshotData } = JSON.parse(body);
+        if (!bookingId || !screenshotData) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Booking id and screenshot data are required' }));
+          return;
+        }
+
+        const db = getDb();
+        if (db) {
+          const bookings = db.collection('bookings');
+          await bookings.updateOne({ _id: bookingId }, { $set: { paymentScreenshot: screenshotData } });
+        } else {
+          const booking = inMemoryBookings.find(b => b._id === bookingId);
+          if (booking) {
+            booking.paymentScreenshot = screenshotData;
+          }
+        }
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true }));
+      } catch (err) {
+        console.error('Upload screenshot error:', err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: 'Unable to upload screenshot' }));
+      }
+    });
   } else if (pathname === '/api/settings/scanner' && req.method === 'GET') {
     const imageUrl = await getScannerImage();
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -475,68 +705,238 @@ const server = http.createServer(async (req, res) => {
     let body = '';
     req.on('data', chunk => body += chunk);
     req.on('end', async () => {
-      const { email, password } = JSON.parse(body);
-      const user = await getUserByEmail(email);
-      if (!user || user.password !== password) {
-        res.writeHead(401, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: false, message: 'Invalid email or password' }));
-        return;
+      try {
+        const { email, password } = JSON.parse(body);
+        if (!email || !password) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Email and password are required' }));
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Enter a valid email address' }));
+          return;
+        }
+
+        const user = await getUserByEmail(email);
+        if (!user) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Invalid email or password' }));
+          return;
+        }
+
+        const isHashedPassword = typeof user.password === 'string' && user.password.startsWith('$2');
+        const passwordMatches = isHashedPassword
+          ? await bcrypt.compare(password, user.password)
+          : user.password === password;
+
+        if (!passwordMatches) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Invalid email or password' }));
+          return;
+        }
+
+        if (!isHashedPassword) {
+          await updateUserPassword(email, password);
+        }
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, name: user.name || '', email: user.email }));
+      } catch (err) {
+        console.error('Login error:', err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: 'Server error during login' }));
       }
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ success: true, name: user.name || '', email: user.email }));
     });
   } else if (pathname === '/api/signup' && req.method === 'POST') {
     let body = '';
     req.on('data', chunk => body += chunk);
     req.on('end', async () => {
-      const { email, name, password } = JSON.parse(body);
-      if (!email || !name || !password) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: false, message: 'All fields are required' }));
-        return;
+      try {
+        const { email, name, password } = JSON.parse(body);
+        if (!email || !name || !password) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'All fields are required' }));
+          return;
+        }
+        const existing = await getUserByEmail(email);
+        if (existing) {
+          res.writeHead(409, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Email already registered' }));
+          return;
+        }
+        const hashedPassword = await hashPassword(password);
+        const user = { email, name, password: hashedPassword };
+        await saveUser(user);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, name, email }));
+      } catch (err) {
+        console.error('Signup error:', err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: 'Server error during signup' }));
       }
-      const existing = await getUserByEmail(email);
-      if (existing) {
-        res.writeHead(409, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: false, message: 'Email already registered' }));
-        return;
+    });
+  } else if (pathname === '/send-otp' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', async () => {
+      try {
+        const { email } = JSON.parse(body);
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Valid email is required' }));
+          return;
+        }
+
+        const user = await getUserByEmail(email);
+        if (!user) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Email not registered' }));
+          return;
+        }
+
+        const otp = String(Math.floor(100000 + Math.random() * 900000)).padStart(6, '0');
+        await saveOtpCode(email, otp);
+        const emailSent = await sendOtpEmail(email, otp);
+
+        if (!emailSent) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Unable to send OTP email. Check SMTP configuration.' }));
+          return;
+        }
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, message: 'OTP sent to your email.' }));
+      } catch (err) {
+        console.error('Send OTP error:', err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: err.message || 'Unable to send OTP' }));
       }
-      const user = { email, name, password };
-      await saveUser(user);
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ success: true, name, email }));
+    });
+  } else if (pathname === '/verify-otp' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', async () => {
+      try {
+        const { email, otp } = JSON.parse(body);
+        if (!email || !otp) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Email and OTP are required' }));
+          return;
+        }
+
+        const valid = await verifyOtpCode(email, otp);
+        if (!valid) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Invalid or expired OTP' }));
+          return;
+        }
+
+        await deleteOtpCode(email);
+        const resetToken = await createResetToken(email);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, resetToken }));
+      } catch (err) {
+        console.error('Verify OTP error:', err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: 'Unable to verify OTP' }));
+      }
+    });
+  } else if (pathname === '/reset-password' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', async () => {
+      try {
+        const { token, newPassword } = JSON.parse(body);
+        if (!token || !newPassword || newPassword.length < 6) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Token and valid password are required' }));
+          return;
+        }
+
+        const user = await getUserByResetToken(token);
+        if (!user) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Invalid or expired reset token' }));
+          return;
+        }
+
+        await updateUserPassword(user.email, newPassword);
+        await clearResetToken(user.email);
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true }));
+      } catch (err) {
+        console.error('Reset password error:', err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: 'Unable to reset password' }));
+      }
     });
   } else if (pathname === '/api/password-reset/request' && req.method === 'POST') {
     let body = '';
     req.on('data', chunk => body += chunk);
     req.on('end', async () => {
-      const { email } = JSON.parse(body);
-      const user = await getUserByEmail(email);
-      if (!user) {
-        res.writeHead(404, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: false, message: 'No account found for that email' }));
-        return;
+      try {
+        const { email } = JSON.parse(body);
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Valid email is required' }));
+          return;
+        }
+        const user = await getUserByEmail(email);
+        if (!user) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'No account found for that email' }));
+          return;
+        }
+
+        const token = crypto.randomBytes(32).toString('hex');
+        await saveResetToken(email, token);
+        const resetLink = `${buildAppUrl(req)}/reset-password/${token}`;
+        const emailResult = await sendPasswordResetEmail(email, resetLink);
+        if (!emailResult.success) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Unable to send reset email' }));
+          return;
+        }
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, message: 'Password reset link sent. Check your email.' }));
+      } catch (err) {
+        console.error('Password reset request error:', err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: 'Unable to process reset request' }));
       }
-      const otp = String(Math.floor(100000 + Math.random() * 900000));
-      await saveOtpCode(email, otp);
-      const sent = await sendOtpEmail(email, otp);
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ success: true, emailSent: sent }));
     });
   } else if (pathname === '/api/password-reset/complete' && req.method === 'POST') {
     let body = '';
     req.on('data', chunk => body += chunk);
     req.on('end', async () => {
-      const { email, otp, newPassword } = JSON.parse(body);
-      if (!await verifyOtpCode(email, otp)) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: false, message: 'Invalid or expired OTP' }));
-        return;
+      try {
+        const { token, newPassword } = JSON.parse(body);
+        if (!token || !newPassword) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Token and new password are required' }));
+          return;
+        }
+
+        const record = await getResetRecordByToken(token);
+        if (!record || record.expires <= Date.now()) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, message: 'Invalid or expired reset link' }));
+          return;
+        }
+
+        await updateUserPassword(record.email, newPassword);
+        await deleteResetToken(token);
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true }));
+      } catch (err) {
+        console.error('Password reset complete error:', err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, message: 'Unable to reset password' }));
       }
-      await updateUserPassword(email, newPassword);
-      await deleteOtpCode(email);
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ success: true }));
     });
   } else if (pathname === '/api/admin/login' && req.method === 'POST') {
     let body = '';

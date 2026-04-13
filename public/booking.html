@@ -197,14 +197,13 @@
                     if (res.ok && data.success) {
                         localStorage.removeItem('cart');
                         renderSelectedMenu();
-                        alert('✅ Booking confirmed for ' + name + ' (' + loggedIn + '). Thank you!');
-                        submitBtn.textContent = originalText;
-                        submitBtn.disabled = false;
                         document.getElementById('booking-form').reset();
                         setMinDateToTomorrow();
                         if (userName) {
                             document.getElementById('name').value = userName;
                         }
+                        console.log('Booking created successfully. Redirecting to payment page:', data.bookingId);
+                        window.location.href = '/payment/' + encodeURIComponent(data.bookingId);
                     } else {
                         alert('❌ Booking failed: ' + (data.message || 'Please try again'));
                         submitBtn.textContent = originalText;
